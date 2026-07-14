@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0f1e" />
+  <title>Letters – SpamFighter</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <style>
+    .letter-output {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 20px;
+      font-family: 'Georgia', serif;
+      font-size: 14px;
+      line-height: 1.8;
+      color: var(--text);
+      white-space: pre-wrap;
+      margin-top: 16px;
+      min-height: 200px;
+    }
+    .letter-type-btn {
+      flex: 1;
+      padding: 14px 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text2);
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+      transition: all 0.15s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .letter-type-btn.active {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .letter-type-btn .licon { font-size: 22px; }
+    .call-check { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .call-check:last-child { border-bottom: none; }
+    .call-check input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); flex-shrink: 0; }
+    .action-bar { display: flex; gap: 8px; margin-top: 12px; }
+    .tag { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--accent-dim); color: var(--accent); margin-left: 6px; }
+  </style>
+</head>
+<body>
+<header class="app-header">
+  <div class="app-logo">
+    <a href="index.html" style="color:var(--text2); text-decoration:none; display:flex; align-items:center; gap:6px;">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>
+    </a>
+    <div class="app-logo-icon">✉️</div>
+    Draft a letter
+  </div>
+</header>
+
+<main class="page active" style="padding-bottom: 40px;">
+
+  <h1 class="page-title">Letter drafting</h1>
+  <p class="page-subtitle">AI drafts legal letters from your call log. Choose a type, pick your calls, fill in your info.</p>
+
+  <!-- Letter type selector -->
+  <div style="display: flex; gap: 8px; margin-bottom: 20px;">
+    <button class="letter-type-btn active" data-type="cease" onclick="selectType(this, 'cease')">
+      <span class="licon">🛑</span>Cease &amp; desist
+    </button>
+    <button class="letter-type-btn" data-type="fcc" onclick="selectType(this, 'fcc')">
+      <span class="licon">📡</span>FCC complaint
+    </button>
+    <button class="letter-type-btn" data-type="ftc" onclick="selectType(this, 'ftc')">
+      <span class="licon">🏛</span>FTC complaint
+    </button>
+    <button class="letter-type-btn" data-type="court" onclick="selectType(this, 'court')">
+      <span class="licon">⚖️</span>Court filing
+    </button>
+  </div>
+
+  <!-- Sender info -->
+  <div class="card">
+    <div class="card-title">Your information</div>
+    <div class="field-row">
+      <div class="field">
+        <label class="field-label" for="sender-name">Full name</label>
+        <input type="text" id="sender-name" placeholder="Jane Smith" />
+      </div>
+      <div class="field">
+        <label class="field-label" for="sender-phone">Your phone</label>
+        <input type="tel" id="sender-phone" placeholder="(555) 000-0000" />
+      </div>
+    </div>
+    <div class="field">
+      <label class="field-label" for="sender-address">Your address</label>
+      <input type="text" id="sender-address" placeholder="123 Main St, City, State 12345" />
+    </div>
+    <div id="state-field" class="field" style="display:none;">
+      <label class="field-label" for="sender-state">State (for court filing)</label>
+      <input type="text" id="sender-state" placeholder="e.g. California" />
+    </div>
+  </div>
+
+  <!-- Caller info -->
+  <div class="card">
+    <div class="card-title">Caller information</div>
+    <div class="field-row">
+      <div class="field">
+        <label class="field-label" for="caller-number">Their phone number</label>
+        <input type="tel" id="caller-number" placeholder="(800) 555-0100" />
+      </div>
+      <div class="field">
+        <label class="field-label" for="caller-company">Company name <span style="color:var(--text3);font-weight:400;">(if known)</span></label>
+        <input type="text" id="caller-company" placeholder="e.g. AutoDial LLC" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Call selector -->
+  <div class="card">
+    <div class="card-title">Select calls to include <span id="selected-count" class="tag">0 selected</span></div>
+    <div id="call-list">
+      <div class="empty">
+        <div class="empty-icon">📵</div>
+        <div class="empty-title">No calls logged yet</div>
+        <div class="empty-desc">Go back and log some calls first.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Draft button -->
+  <button class="btn btn-primary" id="draft-btn" onclick="draftLetter()" style="margin-bottom: 16px;">
+    Draft letter with AI
+  </button>
+
+  <!-- Output -->
+  <div id="output-section" style="display:none;">
+    <div class="card">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+        <div class="card-title" style="margin:0;" id="output-title">Your letter</div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-secondary btn-sm" onclick="copyLetter()">Copy</button>
+          <button class="btn btn-secondary btn-sm" onclick="downloadLetter()">Download</button>
+          <button class="btn btn-secondary btn-sm" onclick="printLetter()">Print</button>
+        </div>
+      </div>
+      <div class="letter-output" id="letter-output"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Send it</div>
+      <div class="steps">
+        <div class="step" id="send-steps">
+          <!-- populated by JS based on letter type -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<div id="toast" class="toast"></div>
+
+<script type="module">
+import { getAllCalls } from './js/db.js';
+import { draftCeaseAndDesist, draftFCCComplaint, draftFTCComplaint, draftCourtFiling } from './js/letters.js';
+
+let calls = [];
+let selectedType = 'cease';
+let letterText = '';
+
+const sendInstructions = {
+  cease: [
+    { title: 'Send certified mail', desc: 'Print and mail via USPS Certified Mail with Return Receipt. Keep your tracking number.' },
+    { title: 'Email if possible', desc: 'Also send via email to any known company address — ask for delivery confirmation.' },
+    { title: 'Keep a copy', desc: 'File the letter and receipt as evidence. If they call again, you have proof they were warned.' }
+  ],
+  fcc: [
+    { title: 'Go to consumercomplaints.fcc.gov', desc: 'Copy your drafted complaint into the online form.' },
+    { title: 'Select "Unwanted Calls"', desc: 'Choose Phone → Unwanted Calls/Texts as the issue category.' },
+    { title: 'Attach your call log', desc: 'Export your call log CSV from SpamFighter and attach it as evidence.' }
+  ],
+  ftc: [
+    { title: 'Go to reportfraud.ftc.gov', desc: 'Copy your drafted complaint text into the form.' },
+    { title: 'Also report to DoNotCall.gov', desc: 'File a separate DNC violation report if you are registered.' },
+    { title: 'Save your confirmation', desc: 'FTC will send a confirmation number — save it for your records.' }
+  ],
+  court: [
+    { title: 'File in your local small claims court', desc: 'Bring 2 copies of your filing + your exported call log as evidence.' },
+    { title: 'Serve the defendant', desc: 'The court will advise how to serve — usually certified mail or process server.' },
+    { title: 'Attend your hearing', desc: 'Bring all evidence: call log, this filing, the cease & desist if sent, any recordings.' }
+  ]
+};
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+window.selectType = function(btn, type) {
+  document.querySelectorAll('.letter-type-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  selectedType = type;
+  document.getElementById('state-field').style.display = type === 'court' ? 'block' : 'none';
+  document.getElementById('output-section').style.display = 'none';
+};
+
+function renderCalls() {
+  const el = document.getElementById('call-list');
+  if (!calls.length) return;
+  el.innerHTML = calls.map(c => `
+    <div class="call-check">
+      <input type="checkbox" id="call-${c.id}" value="${c.id}" onchange="updateCount()" />
+      <label for="call-${c.id}" style="flex:1; cursor:pointer;">
+        <div style="font-size:14px; font-weight:600;">${c.number || 'Unknown'}</div>
+        <div style="font-size:12px; color:var(--text2);">${c.type || 'call'} · ${c.date ? new Date(c.date).toLocaleDateString() : ''} ${c.description ? '· "' + c.description.slice(0,40) + (c.description.length > 40 ? '...' : '') + '"' : ''}</div>
+      </label>
+    </div>`).join('');
+}
+
+window.updateCount = function() {
+  const n = document.querySelectorAll('#call-list input:checked').length;
+  document.getElementById('selected-count').textContent = n + ' selected';
+};
+
+function getSelectedCalls() {
+  return Array.from(document.querySelectorAll('#call-list input:checked'))
+    .map(cb => calls.find(c => c.id === parseInt(cb.value)))
+    .filter(Boolean);
+}
+
+window.draftLetter = async function() {
+  const selected = getSelectedCalls();
+  if (!selected.length) { toast('Select at least one call'); return; }
+
+  const callerNumber = document.getElementById('caller-number').value.trim() ||
+    selected[0]?.number || 'Unknown';
+
+  const params = {
+    senderName: document.getElementById('sender-name').value.trim(),
+    senderAddress: document.getElementById('sender-address').value.trim(),
+    senderPhone: document.getElementById('sender-phone').value.trim(),
+    callerNumber,
+    callerCompany: document.getElementById('caller-company').value.trim(),
+    calls: selected,
+    dncRegistered: 'unknown',
+    state: document.getElementById('sender-state').value.trim()
+  };
+
+  const btn = document.getElementById('draft-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Drafting with AI...';
+
+  try {
+    if (selectedType === 'cease') letterText = await draftCeaseAndDesist(params);
+    else if (selectedType === 'fcc') letterText = await draftFCCComplaint(params);
+    else if (selectedType === 'ftc') letterText = await draftFTCComplaint(params);
+    else if (selectedType === 'court') letterText = await draftCourtFiling(params);
+
+    document.getElementById('letter-output').textContent = letterText;
+    document.getElementById('output-title').textContent =
+      selectedType === 'cease' ? 'Cease & desist letter' :
+      selectedType === 'fcc' ? 'FCC complaint' :
+      selectedType === 'ftc' ? 'FTC complaint' : 'Small claims court filing';
+
+    const steps = sendInstructions[selectedType] || [];
+    document.getElementById('send-steps').innerHTML = steps.map((s, i) => `
+      <div class="step" style="margin-bottom:12px;">
+        <div class="step-num">${i + 1}</div>
+        <div class="step-body">
+          <div class="step-title">${s.title}</div>
+          <div class="step-desc">${s.desc}</div>
+        </div>
+      </div>`).join('');
+
+    document.getElementById('output-section').style.display = 'block';
+    document.getElementById('output-section').scrollIntoView({ behavior: 'smooth' });
+  } catch (e) {
+    toast('Draft failed — check your connection');
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = 'Draft letter with AI';
+};
+
+window.copyLetter = function() {
+  navigator.clipboard.writeText(letterText).then(() => toast('Copied to clipboard!'));
+};
+
+window.downloadLetter = function() {
+  const filename = {
+    cease: 'cease-and-desist.txt', fcc: 'fcc-complaint.txt',
+    ftc: 'ftc-complaint.txt', court: 'court-filing.txt'
+  }[selectedType] || 'letter.txt';
+  const blob = new Blob([letterText], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  URL.revokeObjectURL(url);
+  toast('Downloaded!');
+};
+
+window.printLetter = function() {
+  const w = window.open('', '_blank');
+  w.document.write(`<html><head><title>SpamFighter Letter</title><style>body{font-family:Georgia,serif;font-size:14px;line-height:1.8;max-width:700px;margin:40px auto;color:#000;}pre{white-space:pre-wrap;}</style></head><body><pre>${letterText}</pre></body></html>`);
+  w.document.close();
+  w.print();
+};
+
+async function init() {
+  calls = await getAllCalls();
+  renderCalls();
+  updateCount();
+
+  // Pre-fill if URL has ?number= param
+  const params = new URLSearchParams(location.search);
+  if (params.get('number')) document.getElementById('caller-number').value = params.get('number');
+  if (params.get('company')) document.getElementById('caller-company').value = params.get('company');
+}
+
+init();
+</script>
+</body>
+</html>

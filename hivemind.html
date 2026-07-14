@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0f1e" />
+  <title>Hivemind – SpamFighter</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <style>
+    .hive-pulse {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      margin-right: 6px;
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(1.3)} }
+
+    .intel-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .intel-row:last-child { border-bottom: none; }
+    .intel-type-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 10px;
+      flex-shrink: 0;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .intel-email  { background: rgba(59,130,246,0.15); color: #60a5fa; }
+    .intel-company{ background: rgba(16,185,129,0.15); color: #34d399; }
+    .intel-domain { background: rgba(245,158,11,0.15); color: #fbbf24; }
+    .intel-address{ background: rgba(167,139,250,0.15); color: #a78bfa; }
+    .intel-other  { background: rgba(255,255,255,0.08); color: var(--text2); }
+
+    .upvote-btn {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      color: var(--text2);
+      font-size: 11px;
+      padding: 2px 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-left: auto;
+      flex-shrink: 0;
+      transition: background 0.15s;
+    }
+    .upvote-btn:hover { background: var(--surface2); }
+    .upvote-btn.voted { color: var(--accent); border-color: var(--accent); }
+
+    .profile-box {
+      background: linear-gradient(135deg, rgba(16,185,129,0.1), rgba(59,130,246,0.08));
+      border: 1px solid rgba(16,185,129,0.2);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+
+    .leaderboard-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .leaderboard-row:last-child { border-bottom: none; }
+    .rank-num { font-size: 13px; font-weight: 700; color: var(--text3); min-width: 24px; }
+    .report-bar {
+      height: 3px;
+      border-radius: 2px;
+      background: var(--red);
+      opacity: 0.6;
+      margin-top: 4px;
+    }
+
+    .setup-banner {
+      background: rgba(245,158,11,0.1);
+      border: 1px solid rgba(245,158,11,0.25);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 16px;
+      font-size: 13px;
+    }
+
+    .number-result-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .hive-tabs { display:flex; gap:4px; margin-bottom:20px; }
+    .hive-tab {
+      flex: 1;
+      padding: 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text2);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-align: center;
+    }
+    .hive-tab.active { background: var(--surface2); color: var(--text); border-color: var(--border2); }
+  </style>
+</head>
+<body>
+<header class="app-header">
+  <div class="app-logo">
+    <a href="index.html" style="color:var(--text2); text-decoration:none; display:flex; align-items:center; gap:6px;">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>
+    </a>
+    <div class="app-logo-icon">🧠</div>
+    Hivemind
+  </div>
+  <div style="font-size:12px; color:var(--text2);">
+    <span class="hive-pulse"></span>Community intel
+  </div>
+</header>
+
+<main class="page active" style="padding-bottom:40px;">
+
+  <h1 class="page-title">Hivemind</h1>
+  <p class="page-subtitle">Every number reported by anyone, every email or company name found by anyone — shared with everyone.</p>
+
+  <div id="setup-banner" class="setup-banner" style="display:none;">
+    ⚠️ <strong>Supabase not connected.</strong> The hivemind needs a backend to work. See <code>SETUP.md</code> for 5-minute setup instructions. Lookup and submission are disabled until connected.
+  </div>
+
+  <div class="hive-tabs">
+    <button class="hive-tab active" onclick="showHiveTab('lookup', this)">🔍 Look up</button>
+    <button class="hive-tab" onclick="showHiveTab('report', this)">📣 Report</button>
+    <button class="hive-tab" onclick="showHiveTab('intel', this)">🕵️ Add intel</button>
+    <button class="hive-tab" onclick="showHiveTab('top', this)">🏆 Top numbers</button>
+  </div>
+
+  <!-- LOOKUP TAB -->
+  <div id="htab-lookup">
+    <div class="card">
+      <div class="card-title">Look up any number</div>
+      <div style="display:flex; gap:8px;">
+        <input type="tel" id="lookup-number" placeholder="(800) 555-0100" style="flex:1;" />
+        <button class="btn btn-primary" style="width:auto; padding:11px 20px;" onclick="lookupNumber()">Search</button>
+      </div>
+    </div>
+
+    <div id="lookup-result" style="display:none;"></div>
+
+    <div class="card">
+      <div class="card-title">How the hivemind works</div>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <div class="step-title">You report a number</div>
+            <div class="step-desc">Anonymously. No account needed — just the number and call type.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <div class="step-title">Someone finds the company email</div>
+            <div class="step-desc">Maybe they called back, dug through a voicemail, or found a domain. They submit it.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <div class="step-title">AI builds a full caller profile</div>
+            <div class="step-desc">Number + reports + email + company = a complete dossier you can use in court.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">4</div>
+          <div class="step-body">
+            <div class="step-title">Everyone benefits</div>
+            <div class="step-desc">Every data point one person submits helps every other person who gets that call.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- REPORT TAB -->
+  <div id="htab-report" style="display:none;">
+    <div class="card">
+      <div class="card-title">Report a spam number</div>
+      <p style="font-size:13px; color:var(--text2); margin-bottom:14px;">Anonymous. Your report adds to the community count and helps others identify this caller.</p>
+      <div class="field">
+        <label class="field-label">Phone number</label>
+        <input type="tel" id="report-number" placeholder="(800) 555-0100" />
+      </div>
+      <div class="field">
+        <label class="field-label">Call type</label>
+        <select id="report-type">
+          <option value="robocall">Robocall / automated</option>
+          <option value="prerecorded">Prerecorded message</option>
+          <option value="live">Live telemarketer</option>
+          <option value="debt">Debt collector</option>
+          <option value="scam">Scam / impersonator</option>
+        </select>
+      </div>
+      <div class="field">
+        <label class="field-label">What did they say? <span style="color:var(--text3);font-weight:400;">(optional)</span></label>
+        <textarea id="report-desc" rows="2" placeholder="e.g. Pre-recorded message about car warranty..."></textarea>
+      </div>
+      <button class="btn btn-primary" id="report-btn" onclick="submitReport()">Submit anonymously</button>
+      <p style="font-size:11px; color:var(--text3); margin-top:8px; text-align:center;">No account required. We store an anonymous random ID, never your identity.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Auto-report your logged calls</div>
+      <p style="font-size:13px; color:var(--text2); margin-bottom:12px;">Share all your locally logged calls with the hivemind at once.</p>
+      <div id="auto-report-list" style="margin-bottom:12px;"></div>
+      <button class="btn btn-secondary" id="auto-report-btn" onclick="autoReportAll()">Share all my calls with hivemind</button>
+    </div>
+  </div>
+
+  <!-- INTEL TAB -->
+  <div id="htab-intel" style="display:none;">
+    <div class="card">
+      <div class="card-title">Submit caller intelligence</div>
+      <p style="font-size:13px; color:var(--text2); margin-bottom:14px;">Found an email, company name, or domain linked to a spam number? Share it and help everyone build their case.</p>
+      <div class="field">
+        <label class="field-label">Spam number</label>
+        <input type="tel" id="intel-number" placeholder="(800) 555-0100" />
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label class="field-label">Intel type</label>
+          <select id="intel-type">
+            <option value="email">Email address</option>
+            <option value="company">Company name</option>
+            <option value="domain">Website / domain</option>
+            <option value="address">Physical address</option>
+            <option value="other">Other info</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label">How did you find it?</label>
+          <select id="intel-source">
+            <option value="voicemail">Voicemail</option>
+            <option value="callback">Called them back</option>
+            <option value="reverse_lookup">Reverse lookup</option>
+            <option value="whois">WHOIS lookup</option>
+            <option value="fcc_records">FCC records</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label class="field-label">The intel</label>
+        <input type="text" id="intel-value" placeholder="e.g. spam@robomarketing.com" />
+      </div>
+      <button class="btn btn-primary" id="intel-btn" onclick="submitIntel()">Submit intel</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Tips for finding caller info</div>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">💡</div>
+          <div class="step-body">
+            <div class="step-title">Call them back</div>
+            <div class="step-desc">Sometimes their voicemail or auto-attendant says the company name.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">💡</div>
+          <div class="step-body">
+            <div class="step-title">Search the number</div>
+            <div class="step-desc">Google "(number) spam" — others may have posted the company name.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">💡</div>
+          <div class="step-body">
+            <div class="step-title">Check FCC enforcement</div>
+            <div class="step-desc">Search <a href="https://www.fcc.gov/consumers/guides/stop-unwanted-robocalls-and-texts" target="_blank" style="color:var(--accent);">fcc.gov</a> enforcement actions for the number or company.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">💡</div>
+          <div class="step-body">
+            <div class="step-title">WHOIS a domain</div>
+            <div class="step-desc">If you know their domain, <a href="https://who.is" target="_blank" style="color:var(--accent);">who.is</a> may show registrant contact info.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOP NUMBERS TAB -->
+  <div id="htab-top" style="display:none;">
+    <div class="card">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+        <div class="card-title" style="margin:0;">Most reported numbers</div>
+        <button class="btn btn-secondary btn-sm" onclick="loadTopNumbers()">Refresh</button>
+      </div>
+      <div id="leaderboard-list">
+        <div class="empty">
+          <div class="empty-icon">📡</div>
+          <div class="empty-title">Loading community data...</div>
+          <div class="empty-desc">Tap refresh or connect Supabase to see reports.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<div id="toast" class="toast"></div>
+
+<script type="module">
+import { lookupNumber as hiveLookup, submitReport as hiveSubmit, submitIntel as hiveIntel, upvoteIntel, getTopNumbers, buildCallerProfile, getReporterHash, isConfigured } from './js/hivemind.js';
+import { getAllCalls } from './js/db.js';
+
+let localCalls = [];
+
+function toast(msg, dur=2500) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), dur);
+}
+
+window.showHiveTab = function(name, btn) {
+  ['lookup','report','intel','top'].forEach(n => {
+    document.getElementById('htab-' + n).style.display = n === name ? 'block' : 'none';
+  });
+  document.querySelectorAll('.hive-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  if (name === 'top') loadTopNumbers();
+};
+
+// ── Lookup ────────────────────────────────────────────────────────────────────
+window.lookupNumber = async function() {
+  const num = document.getElementById('lookup-number').value.trim();
+  if (!num) return;
+  const el = document.getElementById('lookup-result');
+  el.style.display = 'block';
+  el.innerHTML = '<div class="card"><p style="color:var(--text2);font-size:14px;">Searching hivemind...</p></div>';
+
+  if (!isConfigured()) {
+    el.innerHTML = renderNotConfigured(num);
+    return;
+  }
+
+  const data = await hiveLookup(num);
+  if (!data) {
+    el.innerHTML = `<div class="card">
+      <div class="number-result-header">
+        <div>
+          <div style="font-size:16px;font-weight:700;">${num}</div>
+          <div style="font-size:13px;color:var(--text2);margin-top:2px;">No community reports yet</div>
+        </div>
+        <span class="badge badge-blue">First report</span>
+      </div>
+      <p style="font-size:13px;color:var(--text2);">Be the first to report this number to the hivemind.</p>
+      <button class="btn btn-secondary" style="margin-top:8px;" onclick="document.getElementById('report-number').value='${num}'; showHiveTab('report', document.querySelectorAll('.hive-tab')[1])">Report this number ↗</button>
+    </div>`;
+    return;
+  }
+
+  const intel = data.hive_intel || [];
+  const profile = await buildCallerProfile(data);
+
+  el.innerHTML = `
+    <div class="card">
+      <div class="number-result-header">
+        <div>
+          <div style="font-size:16px;font-weight:700;">${data.phone_display}</div>
+          <div style="font-size:13px;color:var(--text2);margin-top:2px;">First seen ${new Date(data.first_seen).toLocaleDateString()}</div>
+        </div>
+        <span class="badge badge-red">⚠️ ${data.report_count} reports</span>
+      </div>
+
+      ${profile ? `<div class="profile-box" style="margin-bottom:14px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+          <span style="font-size:14px;font-weight:600;">${profile.companyName || 'Unknown company'}</span>
+          <span class="badge ${profile.confidence === 'high' ? 'badge-green' : 'badge-amber'}">${profile.confidence} confidence</span>
+        </div>
+        <p style="font-size:13px;line-height:1.6;color:var(--text);margin-bottom:10px;">${profile.summary}</p>
+        ${profile.actionableInfo?.length ? `<div style="font-size:12px;color:var(--text2);">${profile.actionableInfo.map(a => `<div style="margin-bottom:3px;">→ ${a}</div>`).join('')}</div>` : ''}
+      </div>` : ''}
+
+      ${intel.length ? `<div style="margin-bottom:14px;">
+        <div class="card-title">Community intel (${intel.length})</div>
+        ${intel.map(i => `
+          <div class="intel-row">
+            <span class="intel-type-badge intel-${i.intel_type}">${i.intel_type}</span>
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:14px;word-break:break-all;">${i.value}</div>
+              <div style="font-size:11px;color:var(--text3);">via ${i.source}${i.verified ? ' · ✓ verified' : ''}</div>
+            </div>
+            <button class="upvote-btn" onclick="handleUpvote('${i.id}', this)">
+              ▲ ${i.upvotes || 0}
+            </button>
+          </div>`).join('')}
+      </div>` : `<p style="font-size:13px;color:var(--text2);margin-bottom:14px;">No intel yet — be the first to add a company name, email, or domain.</p>`}
+
+      <div class="btn-row">
+        <button class="btn btn-secondary btn-sm" onclick="document.getElementById('intel-number').value='${data.phone_display}'; showHiveTab('intel', document.querySelectorAll('.hive-tab')[2])">Add intel ↗</button>
+        <button class="btn btn-secondary btn-sm" onclick="window.location='letters.html?number=${encodeURIComponent(data.phone_display)}&company=${encodeURIComponent(profile?.companyName || '')}'">Draft a letter ↗</button>
+      </div>
+    </div>`;
+}
+
+function renderNotConfigured(num) {
+  return `<div class="card"><p style="font-size:14px;color:var(--amber);">⚠️ Supabase not connected. Set up the backend to enable community lookups.</p></div>`;
+}
+
+window.handleUpvote = async function(intelId, btn) {
+  btn.classList.add('voted');
+  await upvoteIntel(intelId);
+  const count = parseInt(btn.textContent.match(/\d+/)[0]);
+  btn.textContent = `▲ ${count + 1}`;
+};
+
+// ── Report ────────────────────────────────────────────────────────────────────
+window.submitReport = async function() {
+  const num = document.getElementById('report-number').value.trim();
+  if (!num) { toast('Enter a phone number'); return; }
+  const btn = document.getElementById('report-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>';
+
+  const result = await hiveSubmit({
+    phoneNumber: num,
+    callType: document.getElementById('report-type').value,
+    description: document.getElementById('report-desc').value.trim(),
+    reporterHash: getReporterHash()
+  });
+
+  btn.disabled = false;
+  btn.innerHTML = 'Submit anonymously';
+
+  if (result.success) {
+    toast('✓ Submitted to hivemind!');
+    document.getElementById('report-number').value = '';
+    document.getElementById('report-desc').value = '';
+  } else {
+    toast(isConfigured() ? 'Submit failed — check connection' : '⚠️ Supabase not connected');
+  }
+};
+
+window.autoReportAll = async function() {
+  if (!localCalls.length) { toast('No local calls to share'); return; }
+  const btn = document.getElementById('auto-report-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Submitting...';
+  let count = 0;
+  for (const c of localCalls) {
+    if (!c.number || c.number === 'Unknown') continue;
+    const r = await hiveSubmit({ phoneNumber: c.number, callType: c.type, description: c.description, reporterHash: getReporterHash() });
+    if (r.success) count++;
+  }
+  btn.disabled = false;
+  btn.innerHTML = 'Share all my calls with hivemind';
+  toast(count > 0 ? `✓ Shared ${count} calls with hivemind!` : 'Nothing to share or Supabase not connected');
+};
+
+// ── Intel ─────────────────────────────────────────────────────────────────────
+window.submitIntel = async function() {
+  const num = document.getElementById('intel-number').value.trim();
+  const val = document.getElementById('intel-value').value.trim();
+  if (!num || !val) { toast('Fill in all fields'); return; }
+  const btn = document.getElementById('intel-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>';
+
+  const result = await hiveIntel({
+    phoneNumber: num,
+    intelType: document.getElementById('intel-type').value,
+    value: val,
+    source: document.getElementById('intel-source').value,
+    reporterHash: getReporterHash()
+  });
+
+  btn.disabled = false;
+  btn.innerHTML = 'Submit intel';
+
+  if (result.success) {
+    toast('✓ Intel added to hivemind!');
+    document.getElementById('intel-value').value = '';
+  } else {
+    toast(result.error?.includes('not in hivemind') ? '⚠️ Report this number first, then add intel' : isConfigured() ? 'Failed — check connection' : '⚠️ Supabase not connected');
+  }
+};
+
+// ── Leaderboard ───────────────────────────────────────────────────────────────
+window.loadTopNumbers = async function() {
+  const el = document.getElementById('leaderboard-list');
+  el.innerHTML = '<p style="font-size:13px;color:var(--text2);">Loading...</p>';
+
+  if (!isConfigured()) {
+    el.innerHTML = '<p style="font-size:13px;color:var(--amber);">⚠️ Connect Supabase to see community data.</p>';
+    return;
+  }
+
+  const nums = await getTopNumbers(20);
+  if (!nums || !nums.length) {
+    el.innerHTML = '<div class="empty"><div class="empty-icon">📡</div><div class="empty-title">No reports yet</div><div class="empty-desc">Be the first to report a number!</div></div>';
+    return;
+  }
+
+  const maxReports = nums[0]?.report_count || 1;
+  el.innerHTML = nums.map((n, i) => {
+    const intel = n.hive_intel || [];
+    const company = intel.find(x => x.intel_type === 'company')?.value || '';
+    const barW = Math.round((n.report_count / maxReports) * 100);
+    return `<div class="leaderboard-row" onclick="document.getElementById('lookup-number').value='${n.phone_display}';showHiveTab('lookup',document.querySelectorAll('.hive-tab')[0]);lookupNumber()">
+      <div class="rank-num">${i + 1}</div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:14px;font-weight:600;">${n.phone_display}</div>
+        ${company ? `<div style="font-size:12px;color:var(--text2);">${company}</div>` : ''}
+        <div class="report-bar" style="width:${barW}%"></div>
+      </div>
+      <span class="badge badge-red">${n.report_count} reports</span>
+    </div>`;
+  }).join('');
+};
+
+async function init() {
+  if (!isConfigured()) {
+    document.getElementById('setup-banner').style.display = 'block';
+  }
+
+  localCalls = await getAllCalls();
+  const autoList = document.getElementById('auto-report-list');
+  if (localCalls.length) {
+    autoList.innerHTML = `<p style="font-size:13px;color:var(--text2);">You have <strong style="color:var(--text);">${localCalls.length} calls</strong> logged locally. Sharing them adds to the community count for each number.</p>`;
+  } else {
+    autoList.innerHTML = `<p style="font-size:13px;color:var(--text2);">No local calls yet. Log some calls first.</p>`;
+  }
+}
+
+init();
+</script>
+</body>
+</html>
